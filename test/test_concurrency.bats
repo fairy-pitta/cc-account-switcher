@@ -52,6 +52,58 @@ teardown() {
     [ -d "$LOCK_DIR" ]
 }
 
+@test "test_acquire_lock_when_stale_owner_released_and_new_holder_took_it_keeps_new_lock" {
+    # Regression for the steal TOCTOU: we read owner 999999 from the pid file,
+    # but before we act on it that owner releases and exits and another live
+    # process (here: this test, $$) takes a fresh lock. Stealing now would
+    # delete a LIVE lock and let two switches run at once.
+    source_ccswitch_functions
+    mkdir -p "$LOCK_DIR"
+    echo "999999" > "$LOCK_DIR/pid"
+    export CCS_TEST_FLIP="$BATS_TEST_TMPDIR/flipped"
+    kill() {
+        if [[ ! -f "$CCS_TEST_FLIP" ]]; then
+            : > "$CCS_TEST_FLIP"
+            # The old owner is gone and a new holder now owns the lock.
+            echo "$$" > "$LOCK_DIR/pid"
+            return 1
+        fi
+        builtin kill "$@"
+    }
+    run acquire_switch_lock 1
+    [ "$status" -eq 1 ]
+    [ -d "$LOCK_DIR" ]
+    [ "$(cat "$LOCK_DIR/pid")" = "$$" ]
+}
+
+@test "test_steal_stale_lock_with_empty_pid_file_leaves_lock" {
+    # A holder that just won mkdir but hasn't written its pid yet.
+    source_ccswitch_functions
+    mkdir -p "$LOCK_DIR"
+    run _steal_stale_lock 999999
+    [ "$status" -eq 1 ]
+    [ -d "$LOCK_DIR" ]
+}
+
+@test "test_steal_stale_lock_while_another_steal_in_progress_returns_failure" {
+    source_ccswitch_functions
+    mkdir -p "$LOCK_DIR" "${LOCK_DIR}.steal"
+    echo "999999" > "$LOCK_DIR/pid"
+    run _steal_stale_lock 999999
+    [ "$status" -eq 1 ]
+    [ -d "$LOCK_DIR" ]
+}
+
+@test "test_steal_stale_lock_with_dead_owner_removes_lock_and_guard" {
+    source_ccswitch_functions
+    mkdir -p "$LOCK_DIR"
+    echo "999999" > "$LOCK_DIR/pid"
+    run _steal_stale_lock 999999
+    [ "$status" -eq 0 ]
+    [ ! -d "$LOCK_DIR" ]
+    [ ! -d "${LOCK_DIR}.steal" ]
+}
+
 # --- cache_freshness ----------------------------------------------------------
 
 @test "cache_freshness reports stale when the cache is missing" {
