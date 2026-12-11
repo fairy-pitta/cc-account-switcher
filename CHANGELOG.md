@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-11
+
+### Added
+
+- `ccs to -` switches back to the previous account, like `cd -` / `git switch -`. Each switch records the outgoing account, and the switch goes through the normal path (lock, reconcile, dry-run, `--resume`) ([#56](https://github.com/fairy-pitta/cc-account-switcher/pull/56))
+- `ccs current` prints the live account's label or email on one line for shell prompts, tmux and scripts; `--json` prints `{number, email, profile, label, authType, managed}`. Exits 1 when nobody is logged in ([#57](https://github.com/fairy-pitta/cc-account-switcher/pull/57))
+- `ccs` now honors `CLAUDE_CONFIG_DIR`: `.claude.json`, `settings.json`, the Keychain item (with Claude Code's per-directory suffix) and the Linux credentials file follow the directory Claude Code actually uses, instead of always swapping the default store ([#62](https://github.com/fairy-pitta/cc-account-switcher/pull/62))
+
+### Changed
+
+- `ccs -h` is accepted, and a mistyped profile name now reports `No account found matching: <name>` with a hint instead of `Invalid email format` ([#54](https://github.com/fairy-pitta/cc-account-switcher/pull/54))
+
+### Fixed
+
+- Two concurrent switches could both steal the same stale lock and run at once. Stale-lock recovery is now atomic ([#60](https://github.com/fairy-pitta/cc-account-switcher/pull/60))
+- macOS: credentials are written to the Keychain via `security -i` on stdin, so the OAuth credential no longer appears in the process list during a switch, backup or refresh ([#61](https://github.com/fairy-pitta/cc-account-switcher/pull/61))
+- macOS: `ccs stats` total time was off by the local UTC offset because the last-switch time was parsed in local time ([#53](https://github.com/fairy-pitta/cc-account-switcher/pull/53))
+- Rate-limit detection in `ccs run` no longer uses a `grep -q` pipe that could race ([#58](https://github.com/fairy-pitta/cc-account-switcher/pull/58))
+
+### Removed
+
+- The stale in-repo `Formula/ccswitch.rb` (pinned to v0.3.0). The tap `fairy-pitta/homebrew-tap` is the only formula ([#59](https://github.com/fairy-pitta/cc-account-switcher/pull/59))
+
 ## [0.7.0] - 2026-08-19
 
 ### Added
@@ -128,7 +151,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS Keychain integration
 - Linux credential file support
 
-[Unreleased]: https://github.com/fairy-pitta/cc-account-switcher/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/fairy-pitta/cc-account-switcher/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/fairy-pitta/cc-account-switcher/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/fairy-pitta/cc-account-switcher/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/fairy-pitta/cc-account-switcher/compare/v0.5.0...v0.6.0
 [0.3.1]: https://github.com/fairy-pitta/cc-account-switcher/compare/v0.3.0...v0.3.1
