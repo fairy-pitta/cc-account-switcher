@@ -19,7 +19,7 @@ function __ccs_needs_command
     set -l cmd (commandline -opc)
     for c in $cmd[2..-1]
         switch $c
-            case 'add' 'rm' 'ls' 'sw' 'to' 'profile' 'dir' 'auto' 'resume-mode' \
+            case 'add' 'rm' 'ls' 'current' 'sw' 'to' 'profile' 'dir' 'auto' 'resume-mode' \
                  'rate-check' 'rate-setup' 'run' 'check' 'status' 'stats' 'version' 'help'
                 return 1
         end
@@ -53,6 +53,7 @@ complete -c ccs -n '__ccs_needs_command' -a 'auto' -d 'Switch based on current d
 complete -c ccs -n '__ccs_needs_command' -a 'check' -d 'Check account configuration health'
 complete -c ccs -n '__ccs_needs_command' -a 'status' -d 'Show current account status'
 complete -c ccs -n '__ccs_needs_command' -a 'stats' -d 'Show account usage statistics'
+complete -c ccs -n '__ccs_needs_command' -a 'current' -d 'Print the active account'
 complete -c ccs -n '__ccs_needs_command' -a 'resume-mode' -d 'Show or set how --resume relaunches'
 complete -c ccs -n '__ccs_needs_command' -a 'rate-check' -d 'Check if usage exceeds rate limit'
 complete -c ccs -n '__ccs_needs_command' -a 'rate-setup' -d 'Install/remove auto-switch hook'

@@ -1650,6 +1650,53 @@ cmd_list() {
     ' "$SEQUENCE_FILE"
 }
 
+# Print the live account, for shell prompts and scripts.
+# Usage: ccs current [--json]
+# Plain: the account's label or email. --json: number/email/profile/label/
+# authType/managed. Exits 1 when no account is logged in.
+cmd_current() {
+    local json=false
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --json) json=true; shift ;;
+            *) echo "Usage: ccs current [--json]" >&2; exit 1 ;;
+        esac
+    done
+
+    local num="" email
+    if [[ -f "$SEQUENCE_FILE" ]]; then
+        num=$(effective_active_account_num)
+    fi
+    email=$(get_current_account)
+
+    if [[ -z "$num" && "$email" == "none" ]]; then
+        if [[ "$json" == true ]]; then
+            echo "null"
+        else
+            echo "Error: No active Claude account found" >&2
+        fi
+        exit 1
+    fi
+
+    local acct="{}"
+    if [[ -n "$num" ]]; then
+        acct=$(jq -c --arg n "$num" '.accounts[$n] // {}' "$SEQUENCE_FILE")
+    fi
+
+    if [[ "$json" == true ]]; then
+        jq -nc --argjson a "$acct" --arg n "$num" --arg e "$email" '{
+            number: (if $n == "" then null else ($n | tonumber) end),
+            email: ($a.email // (if $e == "none" then null else $e end)),
+            profile: ($a.profile // null),
+            label: ($a.label // null),
+            authType: ($a.authType // "oauth"),
+            managed: ($n != "")
+        }'
+    else
+        jq -rn --argjson a "$acct" --arg e "$email" '$a.label // $a.email // $e'
+    fi
+}
+
 # Switch to next account
 cmd_switch() {
     if [[ ! -f "$SEQUENCE_FILE" ]]; then
@@ -3280,7 +3327,8 @@ show_usage() {
     echo "  add-endpoint <label> --base-url <URL> [--model M] [--token-header api_key|auth_token]"
     echo "                                   Add a custom ANTHROPIC_BASE_URL endpoint as an account"
     echo "  rm <num|email|label>             Remove account by number, email, or endpoint label"
-    echo "  ls                               List all managed accounts"
+    echo "  ls                               List all managed accounts
+  current [--json]                 Print the active account (for prompts/scripts)"
     echo ""
     echo "Switching:"
     echo "  sw                               Rotate to next account in sequence"
@@ -3434,6 +3482,10 @@ main() {
             ;;
         ls|--list)
             cmd_list
+            ;;
+        current)
+            shift
+            cmd_current "$@"
             ;;
         sw|--switch)
             cmd_switch

@@ -93,6 +93,7 @@ sudo make install
 ```bash
 ccs add                          # 現在のアカウントを追加
 ccs ls                           # 管理中のアカウント一覧
+ccs current                      # 使用中のアカウントを表示（--json でスクリプト向け）
 ccs rm 2                         # 番号でアカウントを削除
 ccs rm user@example.com          # メールアドレスでアカウントを削除
 ```

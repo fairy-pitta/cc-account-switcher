@@ -93,6 +93,7 @@ Download `ccswitch.sh` from the [latest release](https://github.com/fairy-pitta/
 ```bash
 ccs add                          # Add current account
 ccs ls                           # List all managed accounts
+ccs current                      # Print the active account (--json for scripts/prompts)
 ccs rm 2                         # Remove account by number
 ccs rm user@example.com          # Remove account by email
 ```
