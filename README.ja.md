@@ -45,6 +45,8 @@ curl -fsSL https://raw.githubusercontent.com/fairy-pitta/cc-account-switcher/mai
 chmod +x /usr/local/bin/ccs
 ```
 
+> この方法で入るのはスクリプト1本だけです。`ccs rate-setup` と `ccs statusline-setup` は同梱の `hooks/` と `statusline/` を使うため、自動切り替えやステータスラインを使う場合は Homebrew・npm・Make でインストールしてください（またはチェックアウトを `$CCS_SHARE_DIR` に指定）。Apple Silicon では `/usr/local/bin` が無い、または `sudo` が必要な場合があります。
+
 ### Homebrew（macOS）
 
 ```bash
@@ -60,6 +62,8 @@ npm install -g @fairy-pitta/cc-account-switcher
 # インストールせずに実行
 npx @fairy-pitta/cc-account-switcher --help
 ```
+
+> npm パッケージのコマンド名は **`ccswitch`** です（`ccs` ではありません）。この README の `ccs` は `ccswitch` に読み替えるか、シェルの設定に `alias ccs=ccswitch` を足してください。
 
 ### Make
 
