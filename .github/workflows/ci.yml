@@ -9,6 +9,8 @@ on:
 jobs:
   lint-and-test:
     runs-on: ${{ matrix.os }}
+    # A stuck apt-get once held main's Ubuntu job for the 6h default limit.
+    timeout-minutes: 30
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
@@ -19,10 +21,11 @@ jobs:
 
       - name: Install dependencies (Ubuntu)
         if: runner.os == 'Linux'
+        timeout-minutes: 10
         run: |
-          sudo apt-get update
-          sudo apt-get install -y jq shellcheck
-          sudo apt-get install -y bats || true
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=3 install -y jq shellcheck
+          sudo apt-get -o Acquire::Retries=3 install -y bats || true
 
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'

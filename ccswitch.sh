@@ -2228,7 +2228,9 @@ _run_detect_rate_limit() {
     if grep -qiE "$CCS_RATE_LIMIT_RE" "$err_buf" 2>/dev/null; then
         return 0
     fi
-    if tail -n 3 "$out_buf" 2>/dev/null | grep -qiE "$CCS_RATE_LIMIT_RE"; then
+    # Process substitution, not a pipe: under pipefail, grep -q exiting on the
+    # first match can SIGPIPE tail and turn a hit into a miss (SC2337).
+    if grep -qiE "$CCS_RATE_LIMIT_RE" < <(tail -n 3 "$out_buf" 2>/dev/null); then
         return 0
     fi
 
