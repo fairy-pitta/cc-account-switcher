@@ -50,13 +50,15 @@ teardown() {
     [[ "$output" == *"No account found with email"* ]]
 }
 
-@test "test_switch_to_invalid_email_format_shows_error" {
+@test "test_switch_to_unknown_name_shows_no_match_and_hint" {
     setup_fake_account "user1@example.com" "uuid-1"
     add_account_to_sequence "1" "user1@example.com" "uuid-1" "true"
 
     run run_ccswitch --switch-to "not-an-email"
     [ "$status" -eq 1 ]
-    [[ "$output" == *"Invalid email format"* ]]
+    [[ "$output" == *"No account found matching: not-an-email"* ]]
+    [[ "$output" == *"profile name"* ]]
+    [[ "$output" != *"Invalid email format"* ]]
 }
 
 @test "test_switch_to_without_argument_shows_usage" {

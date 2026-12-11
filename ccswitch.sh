@@ -1515,7 +1515,7 @@ cmd_add_endpoint() {
 # Remove account
 cmd_remove_account() {
     if [[ $# -eq 0 ]]; then
-        echo "Usage: ccs rm <account_number|email>"
+        echo "Usage: ccs rm <account_number|email|profile|label>"
         exit 1
     fi
 
@@ -1672,7 +1672,7 @@ cmd_switch() {
         local account_num
         account_num=$(jq -r '.activeAccountNumber' "$SEQUENCE_FILE")
         echo "It has been automatically added as Account-$account_num."
-        echo "Please run './ccswitch.sh --switch' again to switch to the next account."
+        echo "Please run 'ccs sw' again to switch to the next account."
         exit 0
     fi
 
@@ -1692,7 +1692,7 @@ cmd_switch() {
 # Switch to specific account
 cmd_switch_to() {
     if [[ $# -eq 0 ]]; then
-        echo "Usage: ccs to <account_number|email|profile>"
+        echo "Usage: ccs to <account_number|email|profile|label>"
         exit 1
     fi
 
@@ -1722,18 +1722,14 @@ cmd_switch_to() {
     # Resolve identifier (number, email, or profile name)
     target_account=$(resolve_account_identifier "$identifier")
     if [[ -z "$target_account" ]]; then
-        # Provide specific error for email-like input vs invalid format
+        # A non-email identifier may be a profile name or endpoint label, so
+        # don't call it an "invalid email" — say what was tried instead.
         if [[ "$identifier" =~ @ ]]; then
             echo "Error: No account found with email: $identifier"
-        elif [[ ! "$identifier" =~ ^[0-9]+$ ]]; then
-            if validate_email "$identifier" 2>/dev/null; then
-                echo "Error: No account found matching: $identifier"
-            else
-                echo "Error: Invalid email format: $identifier"
-            fi
         else
             echo "Error: No account found matching: $identifier"
         fi
+        echo "Use an account number, email, profile name, or endpoint label (see 'ccs ls')."
         exit 1
     fi
 
@@ -1958,9 +1954,11 @@ perform_switch() {
     last_updated_str=$(jq -r '.lastUpdated // empty' "$SEQUENCE_FILE" 2>/dev/null)
     if [[ -n "$last_updated_str" ]]; then
         local last_epoch
-        # Portable date parsing (macOS vs Linux)
-        if date -j -f "%Y-%m-%dT%H:%M:%SZ" "$last_updated_str" +%s >/dev/null 2>&1; then
-            last_epoch=$(date -j -f "%Y-%m-%dT%H:%M:%SZ" "$last_updated_str" +%s 2>/dev/null || echo "0")
+        # Portable date parsing (macOS vs Linux). The stamp is UTC ("...Z");
+        # BSD date ignores the literal Z and parses in local time unless -u,
+        # which skewed every switch by the UTC offset (e.g. +8h in SGT).
+        if date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$last_updated_str" +%s >/dev/null 2>&1; then
+            last_epoch=$(date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$last_updated_str" +%s 2>/dev/null || echo "0")
         else
             last_epoch=$(date -d "$last_updated_str" +%s 2>/dev/null || echo "0")
         fi
@@ -3514,7 +3512,7 @@ main() {
         version|--version)
             echo "ccs v${VERSION}"
             ;;
-        help|--help)
+        help|--help|-h)
             show_usage
             ;;
         "")
