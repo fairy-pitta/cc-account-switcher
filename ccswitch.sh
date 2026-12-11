@@ -195,7 +195,7 @@ setup_directories() {
 # (e.g. orchestrator heartbeats crossing the threshold at once) can't race the
 # non-atomic read-modify-write of the credential store + sequence.json.
 # mkdir is atomic everywhere; macOS lacks flock. Steals a lock whose owner PID
-# is gone. Returns 0 on success, 1 on timeout.
+# is gone (see _steal_stale_lock). Returns 0 on success, 1 on timeout.
 acquire_switch_lock() {
     local timeout_s="${1:-10}"
     local max_iters=$(( timeout_s * 5 ))   # 0.2s per iteration
@@ -206,8 +206,9 @@ acquire_switch_lock() {
         local owner=""
         owner=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
         if [[ -n "$owner" ]] && ! kill -0 "$owner" 2>/dev/null; then
-            rm -rf "$LOCK_DIR" 2>/dev/null || true
-            continue
+            if _steal_stale_lock "$owner"; then
+                continue
+            fi
         fi
         i=$(( i + 1 ))
         if [[ "$i" -ge "$max_iters" ]]; then
@@ -217,6 +218,43 @@ acquire_switch_lock() {
     done
     echo "$$" > "$LOCK_DIR/pid" 2>/dev/null || true
     return 0
+}
+
+# Remove the switch lock iff it is still held by <dead_owner>. Returns 0 if it
+# removed the lock, 1 otherwise.
+#
+# The naive "read pid; kill -0 fails; rm -rf" is a TOCTOU race: between the
+# read and the rm, the owner can release the lock and exit while another
+# process takes a fresh one, and the rm then deletes THAT live lock, so two
+# processes switch at once and back credentials up into the wrong slots.
+# Two guards close it:
+#   1. A second mkdir lock ($LOCK_DIR.steal) so only one process steals at a
+#      time; nobody else may remove a lock dir they don't own.
+#   2. Under that guard, check the owner is dead FIRST, then re-read the pid
+#      file. A dead owner can no longer release, so if the dir still names it,
+#      it is the same orphaned lock; a newer holder's dir has its own (or a
+#      not-yet-written, empty) pid and is left alone.
+_steal_stale_lock() {
+    local dead_owner="$1"
+    local guard="${LOCK_DIR}.steal"
+    if ! mkdir "$guard" 2>/dev/null; then
+        # A stealer killed mid-steal would block recovery forever; the guard is
+        # only held for a few syscalls, so one older than a minute is orphaned.
+        if [[ -n "$(find "$guard" -maxdepth 0 -mmin +1 2>/dev/null)" ]]; then
+            rmdir "$guard" 2>/dev/null || true
+        fi
+        return 1
+    fi
+    local stolen=1 current_owner=""
+    if ! kill -0 "$dead_owner" 2>/dev/null; then
+        current_owner=$(cat "$LOCK_DIR/pid" 2>/dev/null || true)
+        if [[ "$current_owner" == "$dead_owner" ]]; then
+            rm -rf "$LOCK_DIR" 2>/dev/null || true
+            stolen=0
+        fi
+    fi
+    rmdir "$guard" 2>/dev/null || true
+    return "$stolen"
 }
 
 # Release the switch lock. Idempotent (safe to call when not held).
