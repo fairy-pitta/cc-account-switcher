@@ -68,6 +68,7 @@ _ccswitch() {
         'check:Verify backup integrity (JSON, permissions, keychain)'
         'status:Show current account, token expiry, last switch'
         'stats:Show per-account usage statistics'
+        'current:Print the active account (--json for scripts)'
         'rate-check:Check if usage exceeds rate limit threshold'
         'rate-setup:Install/remove PreToolUse hook for auto-switch'
         'run:Run a command, auto-switch + retry on rate limit'
