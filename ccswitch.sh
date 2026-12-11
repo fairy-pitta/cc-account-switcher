@@ -1672,7 +1672,7 @@ cmd_switch() {
         local account_num
         account_num=$(jq -r '.activeAccountNumber' "$SEQUENCE_FILE")
         echo "It has been automatically added as Account-$account_num."
-        echo "Please run './ccswitch.sh --switch' again to switch to the next account."
+        echo "Please run 'ccs sw' again to switch to the next account."
         exit 0
     fi
 
