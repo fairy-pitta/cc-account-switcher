@@ -45,8 +45,10 @@ test/                # Bats test files
 completions/         # Shell completion scripts (bash, zsh, fish)
 plugins/             # Plugin directory
 bin/ccswitch         # Node.js wrapper for npm distribution
-Formula/ccswitch.rb  # Homebrew formula
+hooks/, statusline/ # Rate-limit hook and statusline scripts (ccs rate-setup / statusline-setup)
 ```
+
+The Homebrew formula lives in [fairy-pitta/homebrew-tap](https://github.com/fairy-pitta/homebrew-tap) (`Formula/ccswitch.rb`); the Release workflow bumps it on each tag.
 
 ## Code Style
 
