@@ -66,6 +66,21 @@ _sanitize_service() {
     echo "$1" | tr ' /' '__'
 }
 
+# Record every invocation's argv so tests can assert secrets never reach it.
+[[ -z "${SECURITY_MOCK_NO_LOG:-}" ]] && printf '%s\n' "$*" >> "$KEYCHAIN_DIR/argv.log"
+
+# Interactive mode: like real `security -i`, read commands from stdin (one per
+# line, double-quoted words) and run each; exit with the last failure.
+if [[ "$1" == "-i" ]]; then
+    rc=0
+    while IFS= read -r line; do
+        [[ -z "$line" ]] && continue
+        eval "set -- $line"
+        SECURITY_MOCK_NO_LOG=1 "$0" "$@" || rc=$?
+    done
+    exit "$rc"
+fi
+
 cmd="$1"
 shift
 
@@ -80,6 +95,7 @@ case "$cmd" in
                 -s) service="$2"; shift 2 ;;
                 -a) account="$2"; shift 2 ;;
                 -w) password="$2"; shift 2 ;;
+                -X) password=$(printf '%s' "$2" | sed 's/../\\x&/g'); password=$(printf '%b' "$password"); shift 2 ;;
                 *) shift ;;
             esac
         done
