@@ -133,3 +133,46 @@ teardown() {
     run security find-generic-password -s "Claude Code-Account-2-user1@example.com" -w
     [ "$status" -ne 0 ]
 }
+
+@test "test_switch_to_dash_after_switch_returns_to_previous_account" {
+    setup_fake_account "user1@example.com" "uuid-1"
+    add_account_to_sequence "1" "user1@example.com" "uuid-1" "true"
+    add_account_to_sequence "2" "user2@example.com" "uuid-2" "false"
+    add_account_to_sequence "3" "user3@example.com" "uuid-3" "false"
+    create_fake_credentials "user1@example.com"
+
+    run run_ccswitch to 3
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '.previousAccountNumber' "$SEQUENCE_FILE")" = "1" ]
+
+    run run_ccswitch to -
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Switched to Account-1 (user1@example.com)"* ]]
+    [ "$(jq -r '.activeAccountNumber' "$SEQUENCE_FILE")" = "1" ]
+
+    # Toggles back again, like `cd -`
+    run run_ccswitch to -
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Switched to Account-3 (user3@example.com)"* ]]
+}
+
+@test "test_switch_to_dash_without_history_shows_error" {
+    setup_fake_account "user1@example.com" "uuid-1"
+    add_account_to_sequence "1" "user1@example.com" "uuid-1" "true"
+    add_account_to_sequence "2" "user2@example.com" "uuid-2" "false"
+
+    run run_ccswitch to -
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"No previous account"* ]]
+}
+
+@test "test_switch_to_dash_after_previous_removed_shows_error" {
+    setup_fake_account "user1@example.com" "uuid-1"
+    add_account_to_sequence "1" "user1@example.com" "uuid-1" "true"
+    add_account_to_sequence "2" "user2@example.com" "uuid-2" "false"
+    jq '.previousAccountNumber = 7' "$SEQUENCE_FILE" > "$SEQUENCE_FILE.tmp" && mv "$SEQUENCE_FILE.tmp" "$SEQUENCE_FILE"
+
+    run run_ccswitch to -
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"has been removed"* ]]
+}

@@ -108,6 +108,7 @@ ccs sw                           # 次のアカウントにローテーション
 ccs to 2                         # アカウント #2 に切り替え
 ccs to user@example.com          # メールアドレスで切り替え
 ccs to work                      # プロフィール名で切り替え
+ccs to -                         # 直前のアカウントに戻す（cd - と同じ）
 ccs -n sw                        # ドライラン：変更内容をプレビュー
 ccs sw -r                        # 切り替えて Claude Code を再起動
 ccs sw --no-restart              # 再起動プロンプトなしで切り替え

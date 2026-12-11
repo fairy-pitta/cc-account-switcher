@@ -108,6 +108,7 @@ ccs sw                           # Rotate to next account
 ccs to 2                         # Switch to account #2
 ccs to user@example.com          # Switch by email
 ccs to work                      # Switch by profile name
+ccs to -                         # Switch back to the previous account (like cd -)
 ccs -n sw                        # Dry-run: preview what would happen
 ccs sw -r                        # Switch and restart Claude Code
 ccs sw --no-restart              # Switch without restart prompt

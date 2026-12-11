@@ -1704,6 +1704,21 @@ cmd_switch_to() {
         exit 1
     fi
 
+    # `ccs to -` switches back to the previously active account (like `cd -`).
+    if [[ "$identifier" == "-" ]]; then
+        local previous
+        previous=$(jq -r '.previousAccountNumber // empty' "$SEQUENCE_FILE" 2>/dev/null)
+        if [[ -z "$previous" ]]; then
+            echo "Error: No previous account to switch back to yet"
+            exit 1
+        fi
+        if [[ -z "$(jq -r --arg num "$previous" '.accounts[$num] // empty' "$SEQUENCE_FILE")" ]]; then
+            echo "Error: Previous account (Account-$previous) has been removed"
+            exit 1
+        fi
+        identifier="$previous"
+    fi
+
     # Resolve identifier (number, email, or profile name)
     target_account=$(resolve_account_identifier "$identifier")
     if [[ -z "$target_account" ]]; then
@@ -1967,6 +1982,9 @@ perform_switch() {
         # Increment switch count on target
         .accounts[$num].switchCount = ((.accounts[$num].switchCount // 0) + 1) |
         .accounts[$num].lastUsed = $now |
+        # Remember where we came from so `ccs to -` can switch back
+        (if ($cur | test("^[0-9]+$")) and $cur != $num
+            then .previousAccountNumber = ($cur | tonumber) else . end) |
         # Update active account
         .activeAccountNumber = ($num | tonumber) |
         .lastUpdated = $now
@@ -3284,7 +3302,8 @@ show_usage() {
     echo ""
     echo "Switching:"
     echo "  sw                               Rotate to next account in sequence"
-    echo "  to <num|email|profile|label>     Switch to specific account"
+    echo "  to <num|email|profile|label>     Switch to specific account
+  to -                             Switch back to the previous account"
     echo ""
     echo "Profile Management:"
     echo "  profile <num|email> <name>       Set a friendly profile name for an account"
