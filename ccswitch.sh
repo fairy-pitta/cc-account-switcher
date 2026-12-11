@@ -89,8 +89,71 @@ detect_platform() {
     esac
 }
 
+# The user's own CLAUDE_CONFIG_DIR, if one is in effect; returns 1 otherwise.
+# Claude Code then keeps .claude.json, settings.json and (Linux) .credentials.json
+# in that dir, and on macOS uses a per-dir Keychain item (see
+# claude_keychain_service). A blank value counts as unset, as in Claude Code.
+# ccs's own `ccs exec` sandboxes (under $ISOLATED_DIR) are excluded: they are
+# throwaway copies ccs materializes per run, not the store ccs switches.
+custom_claude_config_dir() {
+    local dir="${CLAUDE_CONFIG_DIR:-}"
+    if [[ -z "${dir//[[:space:]]/}" ]]; then
+        return 1
+    fi
+    case "$dir" in
+        "$ISOLATED_DIR"|"$ISOLATED_DIR"/*) return 1 ;;
+    esac
+    printf '%s' "$dir"
+}
+
+# Claude Code's config dir: $CLAUDE_CONFIG_DIR when set, else ~/.claude.
+claude_config_dir() {
+    custom_claude_config_dir || printf '%s' "$HOME/.claude"
+}
+
+# Name of the Keychain item holding the live OAuth credential (macOS). Mirrors
+# Claude Code 2.1.x: "Claude Code-credentials", plus "-<first 8 hex of
+# sha256(config dir)>" when CLAUDE_CONFIG_DIR is set. CLAUDE_SECURESTORAGE_CONFIG_DIR,
+# when present, overrides which dir is hashed (empty = no suffix).
+claude_keychain_service() {
+    local base="Claude Code-credentials" hashed=""
+    if [[ -n "${CLAUDE_SECURESTORAGE_CONFIG_DIR+set}" ]]; then
+        hashed="$CLAUDE_SECURESTORAGE_CONFIG_DIR"
+    elif custom_claude_config_dir >/dev/null; then
+        hashed="$CLAUDE_CONFIG_DIR"
+    fi
+    if [[ -z "$hashed" ]]; then
+        printf '%s' "$base"
+        return
+    fi
+    local digest
+    if command -v shasum >/dev/null 2>&1; then
+        digest=$(printf '%s' "$hashed" | shasum -a 256)
+    else
+        digest=$(printf '%s' "$hashed" | sha256sum)
+    fi
+    printf '%s-%s' "$base" "${digest:0:8}"
+}
+
+# Human-readable location of the live credential, for error messages.
+live_credential_location() {
+    if [[ "$(detect_platform)" == "macos" ]]; then
+        printf "Keychain item '%s'" "$(claude_keychain_service)"
+    else
+        printf '%s' "$(claude_config_dir)/.credentials.json"
+    fi
+    if custom_claude_config_dir >/dev/null; then
+        printf ' (CLAUDE_CONFIG_DIR=%s)' "$CLAUDE_CONFIG_DIR"
+    fi
+}
+
 # Get Claude configuration file path with fallback
 get_claude_config_path() {
+    local custom_dir
+    if custom_dir=$(custom_claude_config_dir); then
+        echo "$custom_dir/.claude.json"
+        return
+    fi
     local primary_config="$HOME/.claude/.claude.json"
     local fallback_config="$HOME/.claude.json"
 
@@ -360,11 +423,13 @@ read_credentials() {
 
     case "$platform" in
         macos)
-            keychain_read "Claude Code-credentials"
+            keychain_read "$(claude_keychain_service)"
             ;;
         linux|wsl)
-            if [[ -f "$HOME/.claude/.credentials.json" ]]; then
-                cat "$HOME/.claude/.credentials.json"
+            local cred_file
+            cred_file="$(claude_config_dir)/.credentials.json"
+            if [[ -f "$cred_file" ]]; then
+                cat "$cred_file"
             else
                 echo ""
             fi
@@ -478,12 +543,14 @@ write_credentials() {
 
     case "$platform" in
         macos)
-            keychain_write "Claude Code-credentials" "$credentials"
+            keychain_write "$(claude_keychain_service)" "$credentials"
             ;;
         linux|wsl)
-            mkdir -p "$HOME/.claude"
-            printf '%s' "$credentials" > "$HOME/.claude/.credentials.json"
-            chmod 600 "$HOME/.claude/.credentials.json"
+            local dir
+            dir=$(claude_config_dir)
+            mkdir -p "$dir"
+            printf '%s' "$credentials" > "$dir/.credentials.json"
+            chmod 600 "$dir/.credentials.json"
             ;;
     esac
 }
@@ -614,14 +681,14 @@ effective_active_account_num() {
 # shellcheck disable=SC2034
 readonly CCS_ENV_KEYS=("ANTHROPIC_BASE_URL" "ANTHROPIC_API_KEY" "ANTHROPIC_AUTH_TOKEN" "ANTHROPIC_MODEL")
 
-ccs_settings_file() { echo "$HOME/.claude/settings.json"; }
+ccs_settings_file() { echo "$(claude_config_dir)/settings.json"; }
 
 # Where earlier versions installed the rate hook and the statusline. Claude Code
 # reads user-level settings from settings.json only: a settings.local.json is a
 # project-scoped file (<project>/.claude/settings.local.json), so entries written
 # to the one under ~/.claude never take effect. Kept so setup and --disable can
 # clear those inert entries out on the next run.
-ccs_legacy_settings_file() { echo "$HOME/.claude/settings.local.json"; }
+ccs_legacy_settings_file() { echo "$(claude_config_dir)/settings.local.json"; }
 
 # Echo the contents of a settings file, or "{}" when it doesn't exist yet.
 # Fails closed on malformed JSON: rewriting the file from {} would drop unrelated
@@ -1166,6 +1233,9 @@ cmd_status() {
     echo "=============="
     echo ""
     echo "Current account: ${current_email}"
+    if custom_claude_config_dir >/dev/null; then
+        echo "Config dir:      $CLAUDE_CONFIG_DIR (CLAUDE_CONFIG_DIR)"
+    fi
     if [[ -n "$active_num" ]]; then
         echo "Account number:  $active_num"
     fi
@@ -1446,7 +1516,7 @@ cmd_add_account() {
     current_config=$(cat "$(get_claude_config_path)")
 
     if [[ -z "$current_creds" ]]; then
-        echo "Error: No credentials found for current account"
+        echo "Error: No credentials found for current account in $(live_credential_location)"
         exit 1
     fi
 
@@ -2006,6 +2076,13 @@ perform_switch() {
         local current_creds current_config
         current_creds=$(read_credentials)
         current_config=$(cat "$(get_claude_config_path)")
+        # Never back up an empty credential over the account's slot: it means we
+        # are looking in the wrong store (e.g. a CLAUDE_CONFIG_DIR mismatch) and
+        # the switch would desync .claude.json from the credential Claude uses.
+        if [[ -z "$current_creds" ]]; then
+            echo "Error: could not read the live credential from $(live_credential_location)." >&2
+            rollback; exit 1
+        fi
         if ! write_account_credentials "$current_account" "$current_email" "$current_creds"; then
             rollback; exit 1
         fi

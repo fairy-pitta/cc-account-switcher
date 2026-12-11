@@ -19,6 +19,10 @@ setup_test_env() {
     export BACKUP_DIR="$HOME/.claude-switch-backup"
     export SEQUENCE_FILE="$BACKUP_DIR/sequence.json"
 
+    # Never inherit the host's Claude Code config dir (e.g. when the suite runs
+    # inside a Claude Code session): ccs honors it, so it would leak in.
+    unset CLAUDE_CONFIG_DIR CLAUDE_SECURESTORAGE_CONFIG_DIR
+
     # Create .claude directory for config files
     mkdir -p "$HOME/.claude"
 

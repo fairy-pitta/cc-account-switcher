@@ -351,6 +351,8 @@ sudo apt install jq
 3. Claude Code の認証ファイルを更新
 4. いずれかのステップが失敗した場合は自動ロールバック
 
+**`CLAUDE_CONFIG_DIR` を使っている場合:** Claude Code を `CLAUDE_CONFIG_DIR` 付きで動かしているなら、`ccs` も同じ値で実行してください。ccs はその dir 用の保存先を切り替えます（`<dir>/.claude.json`、`<dir>/settings.json`、認証情報は Linux/WSL では `<dir>/.credentials.json`、macOS ではキーチェーン項目 `Claude Code-credentials-<sha256(dir) の先頭8桁>`）。`ccs status` に使用中の dir が出ます。`ccs exec` のサンドボックスは対象外で、従来どおりグローバルの保存先を切り替えます。
+
 ## トラブルシューティング
 
 まず `ccs check` を実行してください。JSON の妥当性、ファイルパーミッション、キーチェーンエントリを検証します。

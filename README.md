@@ -386,6 +386,8 @@ When switching accounts, it:
 3. Updates Claude Code's authentication files
 4. Automatically rolls back if any step fails
 
+**Custom `CLAUDE_CONFIG_DIR`:** if you run Claude Code with `CLAUDE_CONFIG_DIR` set, run `ccs` with the same value. ccs then switches the store Claude Code uses for that dir: `<dir>/.claude.json`, `<dir>/settings.json`, and the credential in `<dir>/.credentials.json` (Linux/WSL) or the Keychain item `Claude Code-credentials-<first 8 hex of sha256(dir)>` (macOS). `ccs status` shows the dir in use. `ccs exec` sandboxes are excluded and still switch the global store.
+
 ## Troubleshooting
 
 Run `ccs check` first — it verifies JSON validity, file permissions, and keychain entries.
