@@ -372,6 +372,38 @@ read_credentials() {
     esac
 }
 
+# Longest command line `security -i` accepts on stdin (Claude Code uses the
+# same limit for the same write).
+readonly KEYCHAIN_STDIN_MAX=4032
+
+# Write a generic-password secret to the macOS Keychain without putting it on
+# the command line. `security add-generic-password -w <secret>` exposes the
+# token in argv, where any local user can read it with `ps` while it runs.
+# Instead, hand the command to `security -i` on stdin with the secret
+# hex-encoded (-X), which is how Claude Code itself writes this item. Only a
+# payload too long for one `security -i` line falls back to argv (as Claude
+# Code also does), with a warning.
+keychain_write() {
+    local service="$1" secret="$2" hex cmd
+    # The command is parsed by security's own quoting; refuse anything that
+    # could break out of the double quotes rather than write the wrong item.
+    local name
+    for name in "$service" "$USER"; do
+        if [[ "$name" == *'"'* || "$name" == *\\* || "$name" == *$'\n'* ]]; then
+            echo "Error: refusing Keychain write: unexpected character in service/account name" >&2
+            return 1
+        fi
+    done
+    hex=$(printf '%s' "$secret" | od -An -v -tx1 | tr -d ' \n')
+    cmd="add-generic-password -U -a \"$USER\" -s \"$service\" -X \"$hex\""
+    if (( ${#cmd} > KEYCHAIN_STDIN_MAX )); then
+        echo "Warning: credential too large for a stdin Keychain write; passing it as an argument." >&2
+        security add-generic-password -U -s "$service" -a "$USER" -X "$hex" >/dev/null 2>&1
+        return
+    fi
+    printf '%s\n' "$cmd" | security -i >/dev/null 2>&1
+}
+
 # Normalize a credential blob to single-line JSON. macOS `security -w`
 # hex-encodes any value containing newlines, and Claude reads the raw item
 # and cannot decode hex -> 401. Compacting to one line keeps it plain text.
@@ -446,7 +478,7 @@ write_credentials() {
 
     case "$platform" in
         macos)
-            security add-generic-password -U -s "Claude Code-credentials" -a "$USER" -w "$credentials" 2>/dev/null
+            keychain_write "Claude Code-credentials" "$credentials"
             ;;
         linux|wsl)
             mkdir -p "$HOME/.claude"
@@ -489,7 +521,7 @@ write_account_credentials() {
 
     case "$platform" in
         macos)
-            security add-generic-password -U -s "Claude Code-Account-${account_num}-${email}" -a "$USER" -w "$credentials" 2>/dev/null
+            keychain_write "Claude Code-Account-${account_num}-${email}" "$credentials"
             ;;
         linux|wsl)
             local cred_file="$BACKUP_DIR/credentials/.claude-credentials-${account_num}-${email}.json"
