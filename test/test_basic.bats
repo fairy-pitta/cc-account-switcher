@@ -55,3 +55,9 @@ teardown() {
     [[ "$output" == *"Required command 'jq' not found"* ]]
 }
 
+@test "test_short_help_flag_shows_usage_and_exits_zero" {
+    run run_ccswitch -h
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Usage:"* ]]
+    [[ "$output" != *"Unknown command"* ]]
+}
