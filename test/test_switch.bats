@@ -113,3 +113,26 @@ teardown() {
     [ "$status" -eq 1 ]
     [[ "$output" == *"No accounts are managed yet"* ]]
 }
+
+@test "test_switch_in_non_utc_timezone_records_elapsed_time_without_offset" {
+    setup_fake_account "user1@example.com" "uuid-1"
+    add_account_to_sequence "1" "user1@example.com" "uuid-1" "true"
+    add_account_to_sequence "2" "user2@example.com" "uuid-2" "false"
+    create_fake_credentials "user1@example.com"
+
+    # Last switch 60s ago, stored as UTC like ccs writes it.
+    local ago
+    ago=$(( $(date +%s) - 60 ))
+    local stamp
+    stamp=$(date -u -r "$ago" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$ago" +%Y-%m-%dT%H:%M:%SZ)
+    jq --arg t "$stamp" '.lastUpdated = $t' "$SEQUENCE_FILE" > "$SEQUENCE_FILE.tmp" && mv "$SEQUENCE_FILE.tmp" "$SEQUENCE_FILE"
+
+    TZ=Asia/Singapore run run_ccswitch --switch
+    [ "$status" -eq 0 ]
+
+    local secs
+    secs=$(jq -r '.accounts["1"].totalSeconds' "$SEQUENCE_FILE")
+    # ~60s; a local-time parse would add the +8h offset (28800s).
+    [ "$secs" -ge 50 ]
+    [ "$secs" -lt 600 ]
+}
