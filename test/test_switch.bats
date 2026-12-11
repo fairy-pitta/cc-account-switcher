@@ -105,6 +105,7 @@ teardown() {
     [ "$status" -eq 0 ]
     [[ "$output" == *"was not managed"* ]]
     [[ "$output" == *"automatically added"* ]]
+    [[ "$output" == *"run 'ccs sw' again"* ]]
 }
 
 @test "test_switch_with_no_managed_accounts_shows_error" {
