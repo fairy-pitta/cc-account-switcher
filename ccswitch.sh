@@ -1943,9 +1943,11 @@ perform_switch() {
     last_updated_str=$(jq -r '.lastUpdated // empty' "$SEQUENCE_FILE" 2>/dev/null)
     if [[ -n "$last_updated_str" ]]; then
         local last_epoch
-        # Portable date parsing (macOS vs Linux)
-        if date -j -f "%Y-%m-%dT%H:%M:%SZ" "$last_updated_str" +%s >/dev/null 2>&1; then
-            last_epoch=$(date -j -f "%Y-%m-%dT%H:%M:%SZ" "$last_updated_str" +%s 2>/dev/null || echo "0")
+        # Portable date parsing (macOS vs Linux). The stamp is UTC ("...Z");
+        # BSD date ignores the literal Z and parses in local time unless -u,
+        # which skewed every switch by the UTC offset (e.g. +8h in SGT).
+        if date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$last_updated_str" +%s >/dev/null 2>&1; then
+            last_epoch=$(date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$last_updated_str" +%s 2>/dev/null || echo "0")
         else
             last_epoch=$(date -d "$last_updated_str" +%s 2>/dev/null || echo "0")
         fi
